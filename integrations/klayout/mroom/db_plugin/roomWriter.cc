@@ -174,8 +174,9 @@ void write_database_to_stream (room::Database &database, tl::OutputStream &strea
 
   // LStream already attached columns/rows/copies — skip a second compact optimize pass by default.
   // Tunables (read each write):
-  //   ROOM_COMPRESS=0|1          whole-file ROOMZ zlib (default 1)
-  //   ROOM_COMPRESS_LEVEL=0..9   zlib level (default 1 = Z_BEST_SPEED)
+  //   ROOM_COMPRESS=0|1          whole-file ROOMZ frame (default 1)
+  //   ROOM_COMPRESS_LEVEL=0..9   zlib level, or zstd level when ROOM_ZSTD=1
+  //   ROOM_ZSTD=0|1              version-2 frame, zstd payload (default 0)
   //   ROOM_DETECT_REPETITION=0|1 second compact optimize (default 0)
   //   ROOM_REP_LEVEL=0|2         LStream array search (default 2). 0 keeps arrays already
   //                              present and does not search for new shape arrays.
@@ -192,8 +193,10 @@ void write_database_to_stream (room::Database &database, tl::OutputStream &strea
 
   if (options.compressFile) {
     const auto zlib_started = std::chrono::steady_clock::now ();
-    const std::vector<std::uint8_t> framed =
-        room::compressRoomMessage (message, options.compressLevel);
+    const bool use_zstd = env_flag ("ROOM_ZSTD", false);
+    const std::vector<std::uint8_t> framed = use_zstd
+        ? room::compressRoomMessageZstd (message, options.compressLevel)
+        : room::compressRoomMessage (message, options.compressLevel);
     stream.put_raw (reinterpret_cast<const char *> (framed.data ()), framed.size ());
     zlib_s = std::chrono::duration<double> (std::chrono::steady_clock::now () - zlib_started).count ();
     return;

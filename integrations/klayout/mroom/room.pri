@@ -9,15 +9,25 @@ isEmpty(COMMONDB_ROOT) {
 CORE_GEN = $$COMMONDB_ROOT/integrations/klayout/generated
 CORE_SRC = $$COMMONDB_ROOT/src
 CAPNP_ROOT = $$COMMONDB_ROOT/third_party/capnp-install
+ZSTD_LIB = $$COMMONDB_ROOT/third_party/zstd-1.5.7/lib
 INCLUDEPATH += \
   $$CORE_SRC \
   $$CORE_GEN \
   $$COMMONDB_ROOT/utils \
-  $$CAPNP_ROOT/include
+  $$CAPNP_ROOT/include \
+  $$ZSTD_LIB \
+  $$ZSTD_LIB/common \
+  $$ZSTD_LIB/compress \
+  $$ZSTD_LIB/decompress
 
 LIBS += -L$$CAPNP_ROOT/lib -lcapnp -lkj -lz
 
-DEFINES += ROOM_KLAYOUT_PLUGIN OAS_TRACE=0
+DEFINES += ROOM_KLAYOUT_PLUGIN OAS_TRACE=0 HUF_DISABLE_FAST_DECODE
+
+ZSTD_SOURCES = $$files($$ZSTD_LIB/common/*.c)
+ZSTD_SOURCES += $$files($$ZSTD_LIB/compress/*.c)
+ZSTD_SOURCES += $$files($$ZSTD_LIB/decompress/*.c)
+SOURCES += $$ZSTD_SOURCES
 
 CONFIG += c++17
 QMAKE_CXXFLAGS += -std=c++17
