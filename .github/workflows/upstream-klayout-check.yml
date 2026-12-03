@@ -1,0 +1,32 @@
+name: Upstream KLayout check
+
+# Weekly ping: fail if KLayout/klayout has a newer release than vendored klayout-src.
+on:
+  schedule:
+    # Mondays 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  push:
+    paths:
+      - "klayout-src/version.sh"
+      - "scripts/check_upstream_klayout.sh"
+      - ".github/workflows/upstream-klayout-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Vendored vs latest KLayout release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout KLayout-roomdb
+        uses: actions/checkout@v4
+
+      - name: Compare to upstream release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sed -i 's/\r$//' scripts/check_upstream_klayout.sh
+          bash scripts/check_upstream_klayout.sh

@@ -1,4 +1,3 @@
-
 TEMPLATE = subdirs
 
 # Automatically include all sub-folders, but not the .pro file

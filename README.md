@@ -2,7 +2,7 @@
 
 [KLayout](https://github.com/KLayout/klayout) workspace with the [ROOM](https://github.com/IHP-GmbH/CommonDB) (CommonDB) **mroom** streamer: open and save `.room` / `*.layout.room` layout files directly in KLayout — no GDS round-trip for viewing.
 
-Vendored KLayout tree under `klayout-src/` (0.30.12) plus `integrations/klayout/mroom` plugin sources (compiled into `db_plugins/libmroom.so` on Linux, `mroom.dll` on Windows).
+Vendored KLayout tree under `klayout-src/` (0.30.14) plus `integrations/klayout/mroom` plugin sources (compiled into `db_plugins/libmroom.so` on Linux, `mroom.dll` on Windows).
 
 ## Layout
 
@@ -68,7 +68,13 @@ GitHub Actions (`.github/workflows/ci.yaml`) builds on **Rocky Linux 8** and **U
 
 ## Upstream
 
-KLayout sources track [KLayout/klayout](https://github.com/KLayout/klayout) release **0.30.12**. The ROOM plugin mirrors [CommonDB integrations/klayout](https://github.com/IHP-GmbH/CommonDB/tree/main/integrations/klayout).
+KLayout sources track [KLayout/klayout](https://github.com/KLayout/klayout) release **0.30.14**. The ROOM plugin mirrors [CommonDB integrations/klayout](https://github.com/IHP-GmbH/CommonDB/tree/main/integrations/klayout).
+
+A weekly GitHub Actions job (`.github/workflows/upstream-klayout-check.yml`) compares `klayout-src/version.sh` to the latest upstream release and fails when we fall behind. Run locally:
+
+```bash
+bash scripts/check_upstream_klayout.sh
+```
 
 ## License
 
