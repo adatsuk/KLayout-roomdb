@@ -19,6 +19,7 @@ grep -q 'encodings' "$VERIFY" || bad "verify script should check encodings"
 grep -q 'libBLT' "$PKG" || bad "package script missing libBLT bundle (Door #43)"
 grep -q 'Door #43' "$VERIFY" || bad "verify script missing Door #43 PYTHONHOME/libBLT checks"
 grep -q 'saved_pythonhome' "$ROOT/klayout-src/src/pya/pya/pya.cc" || bad "pya.cc must restore PYTHONHOME after init (Door #43)"
+grep -q 'PyImport_ImportModule ("os")' "$ROOT/klayout-src/src/pya/pya/pya.cc" || bad "pya.cc must restore PYTHONHOME through os.environ (Door #43)"
 
 # --- Simulate stdlib layout the packager must produce ---
 TMP="$(mktemp -d)"

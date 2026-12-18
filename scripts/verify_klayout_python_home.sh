@@ -108,11 +108,20 @@ if r.returncode != 0 or "child-python-ok" not in (r.stdout or ""):
 print("door43-pythonhome-ok")
 PY
   if [[ -x "$BUNDLE/klayout-run.sh" ]]; then
-    if ! env -u PYTHONHOME "$BUNDLE/klayout-run.sh" -b -r "$leak_py" | grep -q 'door43-pythonhome-ok'; then
-      bad "PYTHONHOME leaked or child python3 failed (Door #43)"
-      rm -f "$leak_py"
+    leak_out="$(mktemp)"
+    if ! env -u PYTHONHOME "$BUNDLE/klayout-run.sh" -b -r "$leak_py" >"$leak_out" 2>&1; then
+      bad "PYTHONHOME/child python3 smoke failed (Door #43)"
+      cat "$leak_out" >&2 || true
+      rm -f "$leak_py" "$leak_out"
       exit 1
     fi
+    if ! grep -q 'door43-pythonhome-ok' "$leak_out"; then
+      bad "PYTHONHOME leaked or child python3 failed (Door #43)"
+      cat "$leak_out" >&2 || true
+      rm -f "$leak_py" "$leak_out"
+      exit 1
+    fi
+    rm -f "$leak_out"
   fi
   rm -f "$leak_py"
   ok "PYTHONHOME restored after interpreter init (Door #43)"

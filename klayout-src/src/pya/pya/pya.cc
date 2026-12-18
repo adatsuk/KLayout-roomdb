@@ -345,10 +345,29 @@ PythonInterpreter::PythonInterpreter (bool embedded)
 
   //  Door #43: restore the process PYTHONHOME so subprocesses inherit the
   //  user's environment, not KLayout's bundled CPython prefix.
+  //  Update both the C environment and os.environ: Python snapshots the
+  //  latter at startup, so a C-only unset still leaks into os.environ.copy().
   if (had_pythonhome) {
     tl::set_env (pythonhome_name, saved_pythonhome);
   } else {
     tl::unset_env (pythonhome_name);
+  }
+  {
+    PyObject *os_module = PyImport_ImportModule ("os");
+    PyObject *py_environ = os_module ? PyObject_GetAttrString (os_module, "environ") : NULL;
+    PyObject *res = NULL;
+    if (py_environ && had_pythonhome) {
+      res = PyObject_CallMethod (py_environ, "__setitem__", "ss",
+                                 pythonhome_name.c_str (), saved_pythonhome.c_str ());
+    } else if (py_environ) {
+      res = PyObject_CallMethod (py_environ, "pop", "sO", pythonhome_name.c_str (), Py_None);
+    }
+    if (! res) {
+      PyErr_Clear ();
+    }
+    Py_XDECREF (res);
+    Py_XDECREF (py_environ);
+    Py_XDECREF (os_module);
   }
 
   sp_interpreter = this;
