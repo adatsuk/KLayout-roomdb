@@ -177,7 +177,7 @@ fi
 # Ship the matching CPython stdlib (Door#9). libpython alone is not enough when
 # the host has a different Python (e.g. Ubuntu 26.04 with 3.14 vs ubuntu24's 3.12).
 bundle_python_home() {
-    local libpy ver pybin stdlib dest platlibdi
+    local libpy ver pybin stdlib dest platlibdir
     libpy="$(ldd "$DIST/klayout" 2>/dev/null | awk '/libpython/ {print $3; exit}' || true)"
     [[ -n "$libpy" && -f "$libpy" ]] || {
         echo "WARNING: no libpython linked — skipping PYTHONHOME bundle" >&2
@@ -518,7 +518,7 @@ if [[ -x "$DIST/klayout-run.sh" ]]; then
   cat >"$_tk_smoke" <<'PY'
 import sys
 try:
-    import tkinte
+    import tkinter
     tkinter.Tcl()
     print("tkinter-ok")
 except Exception as e:

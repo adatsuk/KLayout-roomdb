@@ -24,6 +24,11 @@ if grep -q 'capture_output' "$VERIFY"; then
   bad "Door #43 smoke must stay compatible with Rocky Python 3.6"
 fi
 grep -q 'universal_newlines=True' "$VERIFY" || bad "Door #43 smoke must capture child python3 output on Python 3.6"
+if grep -Eq 'import tkinte$|platlibdi$|_tkinte$' "$PKG" "$VERIFY"; then
+  bad "Door #46: restore trailing r in tkinter/platlibdir names"
+fi
+grep -q 'local libpy ver pybin stdlib dest platlibdir' "$PKG" || bad "package script must keep platlibdir local (Door #46)"
+grep -A1 '^[[:space:]]*import tkinter$' "$PKG" | grep -q 'tkinter.Tcl()' || bad "bundle tkinter smoke must import tkinter (Door #33/#46)"
 
 # --- Simulate stdlib layout the packager must produce ---
 TMP="$(mktemp -d)"

@@ -89,7 +89,7 @@ else
   ok "klayout -b -r with bundled KLAYOUT_PYTHONHOME"
 fi
 
-# Door #43: real ELF builds must not leak PYTHONHOME, and Ubuntu _tkinte
+# Door #43: real ELF builds must not leak PYTHONHOME, and Ubuntu _tkinter
 # must resolve libBLT from the bundle. Skip the shell stub used by the
 # Door#9 unit test (CI runs that before a full KLayout binary exists).
 if [[ -f "$BUNDLE/klayout" ]] && ! head -n1 "$BUNDLE/klayout" 2>/dev/null | grep -q '^#!'; then
