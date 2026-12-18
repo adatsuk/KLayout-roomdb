@@ -89,4 +89,50 @@ else
   ok "klayout -b -r with bundled KLAYOUT_PYTHONHOME"
 fi
 
+# Door #43: real ELF builds must not leak PYTHONHOME, and Ubuntu _tkinte
+# must resolve libBLT from the bundle. Skip the shell stub used by the
+# Door#9 unit test (CI runs that before a full KLayout binary exists).
+if [[ -f "$BUNDLE/klayout" ]] && ! head -n1 "$BUNDLE/klayout" 2>/dev/null | grep -q '^#!'; then
+  leak_py="$(mktemp --suffix=.py)"
+  cat >"$leak_py" <<'PY'
+import os, subprocess, sys
+ph = os.environ.get("PYTHONHOME")
+if ph:
+    raise SystemExit("PYTHONHOME leaked into KLayout process: " + ph)
+py = "python3" if os.name != "nt" else "python"
+r = subprocess.run([py, "-c", "import encodings; print('child-python-ok')"],
+                   capture_output=True, text=True)
+if r.returncode != 0 or "child-python-ok" not in (r.stdout or ""):
+    sys.stderr.write(r.stderr or r.stdout or "child python failed\n")
+    raise SystemExit("child python3 failed (Door #43 PYTHONHOME leak)")
+print("door43-pythonhome-ok")
+PY
+  if [[ -x "$BUNDLE/klayout-run.sh" ]]; then
+    if ! env -u PYTHONHOME "$BUNDLE/klayout-run.sh" -b -r "$leak_py" | grep -q 'door43-pythonhome-ok'; then
+      bad "PYTHONHOME leaked or child python3 failed (Door #43)"
+      rm -f "$leak_py"
+      exit 1
+    fi
+  fi
+  rm -f "$leak_py"
+  ok "PYTHONHOME restored after interpreter init (Door #43)"
+
+  tkso=""
+  shopt -s nullglob
+  for cand in "$BUNDLE/lib"/_tkinter*.so* "$BUNDLE"/python/*/python*/lib-dynload/_tkinter*.so*; do
+    [[ -f "$cand" ]] || continue
+    tkso="$cand"
+    break
+  done
+  shopt -u nullglob
+  if [[ -n "$tkso" ]] && ldd "$tkso" 2>/dev/null | grep -q 'libBLT'; then
+    if ! ls "$BUNDLE/lib"/libBLT*.so* >/dev/null 2>&1; then
+      bad "bundled _tkinter needs libBLT in lib/ (Door #43)"
+      ldd "$tkso" >&2 || true
+      exit 1
+    fi
+    ok "bundled libBLT present for _tkinter (Door #43)"
+  fi
+fi
+
 echo "All PYTHONHOME checks passed for $BUNDLE"

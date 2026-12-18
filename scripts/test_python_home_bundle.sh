@@ -16,6 +16,9 @@ grep -q 'bundle_python_home' "$PKG" || bad "package script missing bundle_python
 grep -q 'KLAYOUT_PYTHONHOME' "$PKG" || bad "package script missing KLAYOUT_PYTHONHOME"
 grep -q 'verify_klayout_python_home' "$PKG" || bad "package script must call verify_klayout_python_home.sh"
 grep -q 'encodings' "$VERIFY" || bad "verify script should check encodings"
+grep -q 'libBLT' "$PKG" || bad "package script missing libBLT bundle (Door #43)"
+grep -q 'Door #43' "$VERIFY" || bad "verify script missing Door #43 PYTHONHOME/libBLT checks"
+grep -q 'saved_pythonhome' "$ROOT/klayout-src/src/pya/pya/pya.cc" || bad "pya.cc must restore PYTHONHOME after init (Door #43)"
 
 # --- Simulate stdlib layout the packager must produce ---
 TMP="$(mktemp -d)"

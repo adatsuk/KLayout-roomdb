@@ -177,7 +177,7 @@ fi
 # Ship the matching CPython stdlib (Door#9). libpython alone is not enough when
 # the host has a different Python (e.g. Ubuntu 26.04 with 3.14 vs ubuntu24's 3.12).
 bundle_python_home() {
-    local libpy ver pybin stdlib dest platlibdir
+    local libpy ver pybin stdlib dest platlibdi
     libpy="$(ldd "$DIST/klayout" 2>/dev/null | awk '/libpython/ {print $3; exit}' || true)"
     [[ -n "$libpy" && -f "$libpy" ]] || {
         echo "WARNING: no libpython linked — skipping PYTHONHOME bundle" >&2
@@ -264,7 +264,7 @@ try:
     cands.append(_tkinter.__file__)
 except Exception:
     pass
-for pat in ("_tkinter*.so*", "libtcl*.so*", "libtk*.so*", "libTix*.so*"):
+for pat in ("_tkinter*.so*", "libtcl*.so*", "libtk*.so*", "libTix*.so*", "libBLT*.so*"):
     cands.extend(glob.glob(str(lib / pat)))
     cands.extend(glob.glob(f"/usr/lib/x86_64-linux-gnu/{pat}"))
     cands.extend(glob.glob(f"/usr/lib64/{pat}"))
@@ -291,6 +291,37 @@ PY
           cp -a "$tcl_root" "$tcl_dest"
         fi
         echo "Bundled Tcl library -> $tcl_dest"
+      fi
+      # Door #43: Ubuntu _tkinter also needs libBLT (tk8.6-blt2.5). Copy every
+      # non-base ldd dependency so a host without BLT can still import tkinter.
+      local tkso dep
+      shopt -s nullglob
+      for tkso in "$DIST/lib"/_tkinter*.so* "$dest"/lib-dynload/_tkinter*.so*; do
+        [[ -f "$tkso" ]] || continue
+        while IFS= read -r dep; do
+          [[ -n "$dep" && -f "$dep" ]] || continue
+          case "$(basename "$dep")" in
+            ld-linux*|libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|libresolv.so*|libutil.so*|libanl.so*|libgcc_s.so*|libstdc++.so*|libnsl.so*)
+              continue
+              ;;
+          esac
+          cp -Ln "$dep" "$DIST/lib/" 2>/dev/null || cp -L "$dep" "$DIST/lib/" || true
+          echo "Bundled tkinter dep: $(basename "$dep")"
+        done < <(ldd "$tkso" 2>/dev/null | awk '/=>/ {print $3}' || true)
+      done
+      shopt -u nullglob
+      tkso="$(ls "$DIST/lib"/_tkinter*.so* "$dest"/lib-dynload/_tkinter*.so* 2>/dev/null | head -n1 || true)"
+      if [[ -n "$tkso" && -f "$tkso" ]]; then
+        # Host ld.so still searches /usr/lib, so "not found" is not enough:
+        # require libBLT in the bundle whenever _tkinter links it (Door #43).
+        if ldd "$tkso" 2>/dev/null | grep -q 'libBLT'; then
+          if ! ls "$DIST/lib"/libBLT*.so* >/dev/null 2>&1; then
+            echo "ERROR: _tkinter needs libBLT but bundle lib/ has none (Door #43)" >&2
+            ldd "$tkso" >&2 || true
+            exit 1
+          fi
+          echo "OK: bundled libBLT for _tkinter (Door #43)"
+        fi
       fi
       if [[ -n "$tk_root" && -d "$tk_root" ]]; then
         mkdir -p "$DIST/tcl/lib"
@@ -487,7 +518,7 @@ if [[ -x "$DIST/klayout-run.sh" ]]; then
   cat >"$_tk_smoke" <<'PY'
 import sys
 try:
-    import tkinter
+    import tkinte
     tkinter.Tcl()
     print("tkinter-ok")
 except Exception as e:
@@ -498,6 +529,17 @@ PY
     echo "OK: bundled tkinter imports in klayout-run.sh (Door #33)"
   else
     echo "WARNING: tkinter not available in bundle smoke (install python3-tk on build host — Door #33)" >&2
+  fi
+  # Door #43: host BLT must not hide a missing bundle libBLT; PYTHONHOME must
+  # not leak into child python3 (Ubuntu 26.04 host Python != bundle 3.12).
+  if ls "$DIST/lib"/_tkinter*.so* >/dev/null 2>&1 || ls "$DIST"/python/*/python*/lib-dynload/_tkinter*.so* >/dev/null 2>&1; then
+    _tkso="$(ls "$DIST/lib"/_tkinter*.so* "$DIST"/python/*/python*/lib-dynload/_tkinter*.so* 2>/dev/null | head -n1 || true)"
+    if [[ -n "$_tkso" ]] && ldd "$_tkso" 2>/dev/null | grep -q 'libBLT'; then
+      if ! ls "$DIST/lib"/libBLT*.so* >/dev/null 2>&1; then
+        echo "ERROR: bundled _tkinter needs libBLT in lib/ (Door #43)" >&2
+        exit 1
+      fi
+    fi
   fi
   rm -f "$_tk_smoke"
 fi
@@ -525,8 +567,8 @@ Includes a portable CPython stdlib under python/ (KLAYOUT_PYTHONHOME) so scripts
 work on hosts whose system Python version differs (e.g. Ubuntu 26.04).
 Includes libruby + Ruby stdlib under ruby/ (RUBYLIB) so DRC/LVS macros work on
 hosts whose system Ruby SONAME differs (e.g. Ubuntu 26.04 with Ruby 3.3).
-Sets KLAYOUT=1 for SG13G2 PCells; bundles tkinter/Tcl/Tk when the build host
-has python3-tk (Door #33 — dependent PCell parameters such as cmim C→w/l).
+Sets KLAYOUT=1 for SG13G2 PCells; bundles tkinter/Tcl/Tk/BLT when the build host
+has python3-tk (Door #33/#43 — dependent PCell parameters such as cmim C→w/l).
 EOF
 
 rm -rf "$STAGE"

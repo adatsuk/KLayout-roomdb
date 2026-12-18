@@ -231,7 +231,12 @@ PythonInterpreter::PythonInterpreter (bool embedded)
   //  So we simply redirect PYTHONHOME
   std::string pythonhome_name ("PYTHONHOME");
   std::string klayout_pythonhome_name ("KLAYOUT_PYTHONHOME");
-  if (tl::has_env (pythonhome_name)) {
+  //  Door #43: remember the caller environment. Python reads PYTHONHOME only
+  //  during initialization; leaving the bundled home set afterwards makes
+  //  child interpreters (SG13G2 Tcl callbacks exec system python3) fail.
+  const bool had_pythonhome = tl::has_env (pythonhome_name);
+  const std::string saved_pythonhome = had_pythonhome ? tl::get_env (pythonhome_name) : std::string ();
+  if (had_pythonhome) {
     tl::unset_env (pythonhome_name);
   }
   if (tl::has_env (klayout_pythonhome_name)) {
@@ -337,6 +342,14 @@ PythonInterpreter::PythonInterpreter (bool embedded)
   PySys_SetArgvEx (1, argv, 0);
 
 #endif
+
+  //  Door #43: restore the process PYTHONHOME so subprocesses inherit the
+  //  user's environment, not KLayout's bundled CPython prefix.
+  if (had_pythonhome) {
+    tl::set_env (pythonhome_name, saved_pythonhome);
+  } else {
+    tl::unset_env (pythonhome_name);
+  }
 
   sp_interpreter = this;
 
