@@ -20,6 +20,10 @@ grep -q 'libBLT' "$PKG" || bad "package script missing libBLT bundle (Door #43)"
 grep -q 'Door #43' "$VERIFY" || bad "verify script missing Door #43 PYTHONHOME/libBLT checks"
 grep -q 'saved_pythonhome' "$ROOT/klayout-src/src/pya/pya/pya.cc" || bad "pya.cc must restore PYTHONHOME after init (Door #43)"
 grep -q 'PyImport_ImportModule ("os")' "$ROOT/klayout-src/src/pya/pya/pya.cc" || bad "pya.cc must restore PYTHONHOME through os.environ (Door #43)"
+if grep -q 'capture_output' "$VERIFY"; then
+  bad "Door #43 smoke must stay compatible with Rocky Python 3.6"
+fi
+grep -q 'universal_newlines=True' "$VERIFY" || bad "Door #43 smoke must capture child python3 output on Python 3.6"
 
 # --- Simulate stdlib layout the packager must produce ---
 TMP="$(mktemp -d)"

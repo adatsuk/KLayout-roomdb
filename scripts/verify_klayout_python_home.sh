@@ -101,7 +101,8 @@ if ph:
     raise SystemExit("PYTHONHOME leaked into KLayout process: " + ph)
 py = "python3" if os.name != "nt" else "python"
 r = subprocess.run([py, "-c", "import encodings; print('child-python-ok')"],
-                   capture_output=True, text=True)
+                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                   universal_newlines=True)
 if r.returncode != 0 or "child-python-ok" not in (r.stdout or ""):
     sys.stderr.write(r.stderr or r.stdout or "child python failed\n")
     raise SystemExit("child python3 failed (Door #43 PYTHONHOME leak)")
